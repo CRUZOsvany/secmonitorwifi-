@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Historial — SecMonitor</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-brand"><span class="nav-dot" id="ws-dot"></span>SecMonitor</div>
+    <div class="nav-links">
+        <a th:href="@{/actual}">Estado actual</a>
+        <a th:href="@{/historial}" class="active">Historial</a>
+    </div>
+    <form th:action="@{/logout}" method="post" style="margin:0">
+        <button type="submit" class="btn-logout">Salir</button>
+    </form>
+</nav>
+
+<main class="container">
+
+    <!-- Contadores del historial -->
+    <div class="metrics-row">
+        <div class="metric">
+            <div class="metric-label">Ataques (7 días)</div>
+            <div class="metric-value red" th:text="${totalAtaques}">0</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">IPs bloqueadas</div>
+            <div class="metric-value amber" th:text="${totalBloqueadas}">0</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">Registros mostrados</div>
+            <div class="metric-value blue" th:text="${eventos.size()}">0</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">Filtro activo</div>
+            <div class="metric-value" style="font-size:14px" th:text="${filtroActivo}">TODOS</div>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filters-bar">
+        <a th:href="@{/historial(filtro='TODOS')}"
+           th:classappend="${filtroActivo == 'TODOS'} ? ' active' : ''">Todos</a>
+        <a th:href="@{/historial(filtro='ESCANEO_PUERTOS')}"
+           th:classappend="${filtroActivo == 'ESCANEO_PUERTOS'} ? ' active' : ''">Escaneo</a>
+        <a th:href="@{/historial(filtro='BRUTE_FORCE_SSH')}"
+           th:classappend="${filtroActivo == 'BRUTE_FORCE_SSH'} ? ' active' : ''">Brute force</a>
+        <a th:href="@{/historial(filtro='KNOCK_VALIDO')}"
+           th:classappend="${filtroActivo == 'KNOCK_VALIDO'} ? ' active' : ''">Knock</a>
+        <a th:href="@{/historial(filtro='BLOCK_MANUAL')}"
+           th:classappend="${filtroActivo == 'BLOCK_MANUAL'} ? ' active' : ''">Bloqueado</a>
+    </div>
+
+    <!-- Tabla de eventos -->
+    <div class="card">
+        <div class="card-h">Registro de eventos</div>
+        <div th:if="${eventos.empty}" class="empty-msg">No hay eventos para el filtro seleccionado.</div>
+        <table th:if="${!eventos.empty}" class="data-table">
+            <thead>
+                <tr>
+                    <th>Fecha / Hora</th>
+                    <th>Tipo</th>
+                    <th>IP Origen</th>
+                    <th>País</th>
+                    <th>Detalle</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="ev : ${eventos}">
+                    <td class="mono" th:text="${#temporals.format(ev.timestamp, 'dd/MM HH:mm:ss')}">—</td>
+                    <td>
+                        <span class="pill"
+                              th:classappend="${ev.tipo == 'ESCANEO_PUERTOS'}  ? ' pill-scan'  :
+                                             (${ev.tipo == 'BRUTE_FORCE_SSH'} ? ' pill-brute' :
+                                             (${ev.tipo == 'KNOCK_VALIDO'}    ? ' pill-knock' : ' pill-block'))"
+                              th:text="${ev.tipo}">—</span>
+                    </td>
+                    <td class="mono" th:text="${ev.ipOrigen}">—</td>
+                    <td th:text="${ev.paisCodigo != null ? ev.paisCodigo : '?'}">?</td>
+                    <td th:text="${ev.detalle}">—</td>
+                    <td><span class="badge" th:text="${ev.accion}"
+                              th:classappend="${ev.accion == 'BLOQUEADO'} ? ' bg' : ' ba'">—</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Recomendaciones -->
+    <div class="card mt">
+        <div class="card-h">Recomendaciones basadas en el historial</div>
+
+        <div class="rec-item">
+            <div class="rec-icon warn">!</div>
+            <div>
+                <div class="rec-label">Rota la secuencia de port knocking</div>
+                <div class="rec-text">La buena práctica es cambiar los puertos de la secuencia knockd cada 30 días.
+                Edita <code>/etc/knockd.conf</code> y reinicia el servicio con <code>sudo systemctl restart knockd</code>.</div>
+            </div>
+        </div>
+
+        <div class="rec-item">
+            <div class="rec-icon info">i</div>
+            <div>
+                <div class="rec-label">Verifica actualizaciones del firmware de tu modem</div>
+                <div class="rec-text">Entra al panel de tu modem (192.168.100.1 para Telmex GPON) y busca
+                la sección de actualización de firmware. Huawei suele liberar parches trimestrales.</div>
+            </div>
+        </div>
+
+        <div class="rec-item">
+            <div class="rec-icon info">i</div>
+            <div>
+                <div class="rec-label">Actualiza las reglas de Suricata</div>
+                <div class="rec-text">Ejecuta <code>sudo suricata-update</code> semanalmente para mantener
+                las firmas de detección al día con las amenazas más recientes.</div>
+            </div>
+        </div>
+
+        <div class="rec-item">
+            <div class="rec-icon ok">✓</div>
+            <div>
+                <div class="rec-label">Ejecuta una auditoría mensual</div>
+                <div class="rec-text">Revisa: <code>sudo fail2ban-client status sshd</code> para ver totales de baneo,
+                <code>sudo firewall-cmd --zone=drop --list-rich-rules</code> para ver todas las IPs bloqueadas,
+                y <code>sudo ausearch -m avc</code> para alertas de SELinux.</div>
+            </div>
+        </div>
+
+    </div>
+
+</main>
+</body>
+</html>

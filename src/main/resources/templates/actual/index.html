@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Estado actual — SecMonitor</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-brand"><span class="nav-dot active" id="ws-dot"></span>SecMonitor</div>
+    <div class="nav-links">
+        <a th:href="@{/actual}" class="active">Estado actual</a>
+        <a th:href="@{/historial}">Historial</a>
+    </div>
+    <form th:action="@{/logout}" method="post" style="margin:0">
+        <button type="submit" class="btn-logout">Salir</button>
+    </form>
+</nav>
+
+<main class="container">
+
+    <!-- Flash -->
+    <div th:if="${exito}" class="alert alert-ok" th:text="${exito}"></div>
+    <div th:if="${error}" class="alert alert-err" th:text="${error}"></div>
+
+    <!-- Contadores en tiempo real (actualizados via WebSocket) -->
+    <div class="metrics-row">
+        <div class="metric"><div class="metric-label">Ataques hoy</div>
+            <div class="metric-value red" id="stat-ataques" th:text="${totalAtaques}">0</div></div>
+        <div class="metric"><div class="metric-label">IPs bloqueadas</div>
+            <div class="metric-value amber" id="stat-blocked" th:text="${bloqueadas.size()}">0</div></div>
+        <div class="metric"><div class="metric-label">Último evento</div>
+            <div class="metric-value blue" id="stat-last">—</div></div>
+        <div class="metric"><div class="metric-label">Monitor</div>
+            <div class="metric-value green">activo</div></div>
+    </div>
+
+    <div class="grid-2">
+
+        <!-- Servicios -->
+        <div class="card">
+            <div class="card-h">Servicios del sistema</div>
+            <div class="svc-row"><span>firewalld</span><span class="badge bg">activo</span></div>
+            <div class="svc-row"><span>knockd</span><span class="badge bg">activo</span></div>
+            <div class="svc-row"><span>fail2ban</span><span class="badge bg">activo</span></div>
+            <div class="svc-row"><span>Suricata IDS</span><span class="badge bg">activo</span></div>
+            <div class="svc-row"><span>security-monitor.py</span><span class="badge bg">activo</span></div>
+            <div class="svc-row"><span>Cowrie honeypot</span><span class="badge ba">en Podman</span></div>
+        </div>
+
+        <!-- Info modem -->
+        <div class="card">
+            <div class="card-h">Modem</div>
+            <div class="svc-row"><span>Modelo</span><span class="mono">Huawei HG8245H</span></div>
+            <div class="svc-row"><span>ISP</span><span>Telmex GPON</span></div>
+            <div class="svc-row"><span>UPnP</span><span class="badge bg">OFF</span></div>
+            <div class="svc-row"><span>WPS</span><span class="badge bg">OFF</span></div>
+            <div class="svc-row"><span>Wi-Fi</span><span class="badge bg">WPA2-AES</span></div>
+            <div class="svc-row"><span>Admin WAN</span><span class="badge bg">bloqueado</span></div>
+        </div>
+    </div>
+
+    <!-- Bloquear IP -->
+    <div class="card mt">
+        <div class="card-h">Bloquear IP manualmente</div>
+        <form th:action="@{/bloquear}" method="post" class="inline-form">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <input type="text" name="ip" placeholder="ej: 201.115.32.87"
+                   pattern="^(\d{1,3}\.){3}\d{1,3}$" required maxlength="15">
+            <input type="text" name="razon" placeholder="Razón (opcional)" maxlength="50">
+            <button type="submit" class="btn-danger">Bloquear</button>
+        </form>
+    </div>
+
+    <!-- IPs bloqueadas activas -->
+    <div class="card mt">
+        <div class="card-h">IPs bloqueadas activas
+            <span class="badge bb" th:text="${bloqueadas.size()}">0</span>
+        </div>
+        <div th:if="${bloqueadas.empty}" class="empty-msg">Sin IPs bloqueadas actualmente.</div>
+        <table th:if="${!bloqueadas.empty}" class="data-table">
+            <thead>
+                <tr><th>IP</th><th>Razón</th><th>Bloqueada</th><th>Acción</th></tr>
+            </thead>
+            <tbody>
+                <tr th:each="b : ${bloqueadas}">
+                    <td class="mono" th:text="${b.ip}">—</td>
+                    <td th:text="${b.razon}">—</td>
+                    <td th:text="${#temporals.format(b.bloqueadoEn, 'dd/MM HH:mm')}">—</td>
+                    <td>
+                        <form th:action="@{/liberar/{id}(id=${b.id})}" method="post" style="display:inline">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="btn-small">desbanear</button>
+                        </form>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Eventos en tiempo real (tabla actualizada via WebSocket) -->
+    <div class="card mt">
+        <div class="card-h">Eventos en tiempo real <span class="badge bg" id="ev-count">0</span></div>
+        <table class="data-table">
+            <thead><tr><th>Hora</th><th>Tipo</th><th>IP</th><th>Resultado</th></tr></thead>
+            <tbody id="events-tbody">
+                <tr><td colspan="4" class="empty-msg">Esperando eventos...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+<script th:src="@{/js/ws-client.js}"></script>
+</body>
+</html>
